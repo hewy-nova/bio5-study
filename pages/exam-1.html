@@ -647,7 +647,7 @@ ul.opts li.is-miss label{border-color:var(--alert);background:var(--alert-soft)}
       <a class="xtab" href="exam-2.html" aria-current="false">Unit 2<span class="xst">348 Qs</span></a>
       <a class="xtab" href="exam-3.html" aria-current="false">Unit 3<span class="xst">439 Qs</span></a>
       <a class="xtab" href="exam-4.html" aria-current="false">Unit 4<span class="xst">600 Qs</span></a>
-      <a class="xtab" href="exam-final.html" aria-current="false">Final<span class="xst">106 Qs</span></a>
+      <a class="xtab" href="exam-final.html" aria-current="false">Final<span class="xst">1258 Qs</span></a>
     </div>
   </div>
 
@@ -1389,9 +1389,27 @@ ul.opts li.is-miss label{border-color:var(--alert);background:var(--alert-soft)}
     var pool = cards.filter(function(c){
       return (c.dataset.kind === "mc" || c.dataset.kind === "sa") && (!topics || topics[c.dataset.topic]);
     });
-    var mc = sample(pool.filter(function(c){ return c.dataset.kind === "mc"; }), parseInt(qc.dataset.mockmc, 10));
-    var sa = sample(pool.filter(function(c){ return c.dataset.kind === "sa"; }), parseInt(qc.dataset.mocksa, 10));
-    var order = shuffle(mc).concat(shuffle(sa));
+    var mc, sa, order;
+    if (qc.dataset.quota && !topics){
+      // the exam's own blueprint: n per topic, in topic order, about half of
+      // each topic's share from the items Whalen said are on the exam
+      mc = [];
+      JSON.parse(qc.dataset.quota).forEach(function(tq){
+        var own = pool.filter(function(c){ return c.dataset.kind === "mc" && c.dataset.topic === tq[0]; });
+        var said = shuffle(own.filter(function(c){ return c.dataset.said; }));
+        var rest = shuffle(own.filter(function(c){ return !c.dataset.said; }));
+        var pick = said.splice(0, Math.min(said.length, Math.ceil(tq[1] / 2)));
+        var more = shuffle(rest.concat(said));
+        while (pick.length < tq[1] && more.length) pick.push(more.shift());
+        mc = mc.concat(shuffle(pick));
+      });
+      sa = sample(pool.filter(function(c){ return c.dataset.kind === "sa"; }), parseInt(qc.dataset.mocksa, 10));
+      order = mc.concat(shuffle(sa));
+    } else {
+      mc = sample(pool.filter(function(c){ return c.dataset.kind === "mc"; }), parseInt(qc.dataset.mockmc, 10));
+      sa = sample(pool.filter(function(c){ return c.dataset.kind === "sa"; }), parseInt(qc.dataset.mocksa, 10));
+      order = shuffle(mc).concat(shuffle(sa));
+    }
     var host = $("mockhost");
     if (!host){ host = document.createElement("section"); host.id = "mockhost"; host.className = "tgroup"; body.insertBefore(host, body.firstChild); }
     host.innerHTML = '<h2>Mock exam</h2><p class="tnote">' + mc.length + ' multiple choice, then ' + sa.length + ' short answer. Submit at the bottom or in the panel above.</p>';
